@@ -23,7 +23,7 @@ test("monitoreo: planilla, traza del dato y cambio de origen", async ({ page }) 
   await expect(dialog).toBeHidden();
 
   await page.getByRole("radio", { name: "Datos de prueba" }).click();
-  await expect(page.getByTestId("source-notice")).toContainText("Montería, 2024");
+  await expect(page.getByTestId("source-notice")).toContainText("Montería (2024)");
   await expect(page.getByRole("heading", { level: 2, name: /Oxígeno disuelto en el rango/ })).toBeVisible();
   await expect(page.locator("#time-series")).toContainText("2024");
   await noHorizontalOverflow(page);

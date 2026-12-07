@@ -60,7 +60,10 @@ export const handlers = [
     const source = sourceOf(url);
     const variable = url.searchParams.get("variable") ?? "oxd";
     const known = variables.find((v) => v.key === variable);
-    const all = source === "prueba" ? pruebaSeries(variable) : brokerSeries(variable);
+    // Coherencia con la planilla: una estación solo tiene serie de lo que alguna vez reportó.
+    const station = url.searchParams.get("station");
+    const reported = latestFor(source, station).some((r) => r.variable === variable);
+    const all = !reported ? [] : source === "prueba" ? pruebaSeries(variable) : brokerSeries(variable);
     const points = bucketize(
       filterRange(all, url.searchParams.get("from"), url.searchParams.get("to")),
       url.searchParams.get("bucket"),
