@@ -1,0 +1,131 @@
+# Digital twin RAS - stage zero prototype.
+#
+#   docker compose up -d --build                      db + api + web (empty dashboard)
+#   docker compose --profile test up -d --build       + local Mosquitto, ingest and emulator
+#   docker compose --profile real up -d --build       + ingest from the real broker (.env)
+#
+# Source "prueba" and source "broker" are stored with their origin and never mixed.
+
+name: gemelo-ras
+
+x-backend: &backend
+  build: ./backend
+  environment: &backend-env
+    DATABASE_URL: postgresql://${POSTGRES_USER:-gemelo}:${POSTGRES_PASSWORD:-gemelo}@db:5432/${POSTGRES_DB:-gemelo}
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: timescale/timescaledb:latest-pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gemelo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gemelo}
+      POSTGRES_DB: ${POSTGRES_DB:-gemelo}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    # The multi-stage Dockerfile lives in ./frontend (built by the frontend task).
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8080:80"
+    restart: unless-stopped
+
+  # --- Real broker: subscribe only, never publishes -----------------------------------
+  ingest-broker:
+    <<: *backend
+    profiles: ["real"]
+    command: ["python", "-m", "gemelo.ingest.main"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *backend-env
+      SOURCE: broker
+    restart: unless-stopped
+
+  # --- Test data path: local broker + ingest + emulator --------------------------------
+  mosquitto:
+    image: eclipse-mosquitto:2
+    profiles: ["test"]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "127.0.0.1:1883:1883"
+    restart: unless-stopped
+
+  ingest-test:
+    <<: *backend
+    profiles: ["test"]
+    command: ["python", "-m", "gemelo.ingest.main"]
+    environment:
+      <<: *backend-env
+      SOURCE: prueba
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      MQTT_TOPIC: ES/+/+/MED/LECTURA
+      MQTT_CLIENT_ID: gemelo-ras-ingest-prueba
+    depends_on:
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    restart: unless-stopped
+
+  emulator:
+    build: ./backend
+    profiles: ["test"]
+    # Replays the whole dataset through MQTT with its original 2024 timestamps and no delay,
+    # so the history enters through the same ingest path the real broker uses.
+    # For a live-looking feed instead, run on an empty database:
+    #   docker compose run --rm emulator python -m gemelo.tools.emulator --file /data/dataset.xlsx --host mosquitto --speed 3600 --shift-to-now
+    command:
+      - python
+      - -m
+      - gemelo.tools.emulator
+      - --file
+      - /data/dataset.xlsx
+      - --host
+      - mosquitto
+      - --speed
+      - "0"
+    volumes:
+      # Read-only bind mount of the workbook. It is never committed (data/ and *.xlsx are ignored);
+      # set DATASET_FILE to read it from another place.
+      - type: bind
+        source: "${DATASET_FILE:-./data/Data_Model_IoTMLCQ_2024.xlsx}"
+        target: /data/dataset.xlsx
+        read_only: true
+    depends_on:
+      - mosquitto
+      - ingest-test
+    restart: "no"
+
+volumes:
+  dbdata:

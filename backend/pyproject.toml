@@ -1,0 +1,41 @@
+[project]
+name = "gemelo"
+version = "0.1.0"
+description = "Backend of the RAS digital twin stage-zero prototype"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.2",
+    "openpyxl>=3.1.5",
+    "paho-mqtt>=2,<3",
+    "psycopg[binary,pool]>=3.3.9",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "tzdata>=2026.6",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.17,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs a PostgreSQL database (DATABASE_URL)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "UP031"]
