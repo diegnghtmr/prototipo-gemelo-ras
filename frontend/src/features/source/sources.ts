@@ -21,7 +21,9 @@ export const SOURCE_OPTIONS: readonly SourceOption[] = [
   {
     id: SOURCE.PRUEBA,
     label: "Datos de prueba",
-    notice: "Datos de prueba externos (Montería, 2024). No son del cultivo ni sirven para calibrar el modelo.",
+    notice: DEMO
+      ? "Simulación con la forma de los datos de prueba de Montería (2024). No son del cultivo."
+      : "Datos de prueba externos (Montería, 2024). No son del cultivo ni sirven para calibrar el modelo.",
   },
 ];
 

@@ -1,7 +1,6 @@
 import { SourceBar } from "@/features/source";
 import { TraceProvider } from "@/features/trace";
 import { AppHeader } from "./AppHeader";
-import { DemoBanner } from "./DemoBanner";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { IngestView } from "./IngestView";
 import { MonitorView } from "./MonitorView";
@@ -22,7 +21,6 @@ export function App() {
         >
           Saltar al contenido
         </a>
-        <DemoBanner />
         <AppHeader view={view} />
         <SourceBar />
         <main id="main" tabIndex={-1} className="outline-none">
